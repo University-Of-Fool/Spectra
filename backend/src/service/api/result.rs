@@ -102,12 +102,12 @@ pub type ApiResult = Result<Response, ApiError>;
 macro_rules! success {
     ($payload:expr) => {
             return Ok(axum::response::IntoResponse::into_response(
-                axum::Json(crate::service::api::result::ApiResponse::from($payload))
+                axum::Json($crate::service::api::result::ApiResponse::from($payload))
             ))
     };
     ($payload:expr, $( $x:expr ),* ) => {
             return Ok(axum::response::IntoResponse::into_response(
-                ($($x),*, axum::Json(crate::service::api::result::ApiResponse::from($payload)))
+                ($($x),*, axum::Json($crate::service::api::result::ApiResponse::from($payload)))
             ))
     };
 }
@@ -116,12 +116,12 @@ macro_rules! success {
 macro_rules! fail {
     ($status:expr, $message:expr) => {
         return Err(
-            crate::service::api::result::ApiError::new($status, $message.to_string())
+            $crate::service::api::result::ApiError::new($status, $message.to_string())
         )
     };
     ($status:expr, $message:expr, $( $arg:tt )* ) => {
         return Err(
-            crate::service::api::result::ApiError::new($status, format!($message, $( $arg )*))
+            $crate::service::api::result::ApiError::new($status, format!($message, $( $arg )*))
         )
     };
 }

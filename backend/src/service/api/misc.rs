@@ -198,11 +198,10 @@ pub async fn admin_set_config(
                     Box::pin(async move {
                         let _ = da.refresh_db(fa).await;
                     })
-                }) {
-                    if let Ok(job_id) = scheduler.add(job).await {
+                })
+                    && let Ok(job_id) = scheduler.add(job).await {
                         state.cron_job_id.store(std::sync::Arc::new(Some(job_id)));
                     }
-                }
             } else {
                 fail!(400, "Invalid cron expression");
             }

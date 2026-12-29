@@ -1,9 +1,8 @@
 use anyhow::{Context, Result};
-use chrono::Local;
 use sha2::{Digest, Sha256};
-use sqlx::types::chrono::NaiveDateTime;
 use sqlx::{Pool, Sqlite, sqlite::SqlitePoolOptions};
 use std::path::PathBuf;
+use time::{Duration, PlainDateTime};
 use tracing::{debug, instrument};
 use uuid::Uuid;
 
@@ -62,9 +61,9 @@ impl DatabaseAccessor {
         descriptor: i64,
         avatar: Option<String>,
     ) -> Result<User> {
-        let now = Local::now().naive_local();
+        let now = crate::util::local_now();
         let password = format!("{:x}", Sha256::digest(password.as_bytes()));
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             INSERT INTO users (id, name, email, password, created_at, descriptor, avatar)
@@ -86,7 +85,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn admin_user_exists(&self) -> Result<bool> {
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             SELECT * FROM users
@@ -99,7 +98,7 @@ impl DatabaseAccessor {
         Ok(user.is_some())
     }
     pub async fn change_user_password(&self, id: &str, password: &str) -> Result<User> {
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             UPDATE users
@@ -123,7 +122,7 @@ impl DatabaseAccessor {
         avatar: Option<String>,
         password: &str,
     ) -> Result<User> {
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             UPDATE users
@@ -143,7 +142,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_user_by_id(&self, id: &str) -> Result<Option<User>> {
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             SELECT * FROM users
@@ -157,7 +156,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_user_by_email(&self, email: &str) -> Result<Option<User>> {
-        let user = sqlx::query_as!(
+        let user = sqlx::query_as_unchecked!(
             User,
             r#"
             SELECT * FROM users
@@ -171,7 +170,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_all_users(&self) -> Result<Vec<User>> {
-        let users = sqlx::query_as!(
+        let users = sqlx::query_as_unchecked!(
             User,
             r#"
             SELECT * FROM users
@@ -182,12 +181,13 @@ impl DatabaseAccessor {
         Ok(users)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn create_item(
         &self,
         short_path: &str,
         item_type: ItemType,
         data: &str,
-        expires_at: Option<NaiveDateTime>,
+        expires_at: Option<PlainDateTime>,
         max_visits: Option<i64>,
         password_hash: Option<&str>,
         extra_data: Option<&str>,
@@ -195,9 +195,9 @@ impl DatabaseAccessor {
     ) -> anyhow::Result<Item> {
         // 因为 Spectra 不是分布式的，使用 UUID v7 是一个十分经济、完全保证唯一并且有序的选择
         let id = Uuid::now_v7().to_string();
-        let now = Local::now().naive_local();
+        let now = crate::util::local_now();
 
-        let item = sqlx::query_as!(
+        let item = sqlx::query_as_unchecked!(
             Item,
             r#"
             INSERT INTO items (id, short_path, item_type, data, expires_at, max_visits, visits, password_hash, created_at, extra_data, creator, available)
@@ -223,7 +223,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_item(&self, short_path: &str) -> anyhow::Result<Option<Item>> {
-        let item = sqlx::query_as!(
+        let item = sqlx::query_as_unchecked!(
             Item,
             r#"
             SELECT * FROM items
@@ -242,7 +242,7 @@ impl DatabaseAccessor {
         offset: i64,
         limit: i64,
     ) -> anyhow::Result<Vec<Item>> {
-        let items = sqlx::query_as!(
+        let items = sqlx::query_as_unchecked!(
             Item,
             r#"
             SELECT * FROM items
@@ -278,7 +278,7 @@ impl DatabaseAccessor {
         offset: i64,
         limit: i64,
     ) -> anyhow::Result<Vec<Item>> {
-        let items = sqlx::query_as!(
+        let items = sqlx::query_as_unchecked!(
             Item,
             r#"
             SELECT * FROM items
@@ -319,7 +319,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_all_items(&self, offset: i64, limit: i64) -> anyhow::Result<Vec<Item>> {
-        let items = sqlx::query_as!(
+        let items = sqlx::query_as_unchecked!(
             Item,
             r#"
             SELECT * FROM items
@@ -346,7 +346,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn item_exists(&self, path: &str) -> Result<bool> {
-        let item = sqlx::query_as!(
+        let item = sqlx::query_as_unchecked!(
             Item,
             r#"
             SELECT * FROM items
@@ -386,7 +386,7 @@ impl DatabaseAccessor {
             .execute(&self.pool)
             .await?;
         } else {
-            let expiration_time = Local::now().naive_local() + chrono::Duration::days(7);
+            let expiration_time = crate::util::local_now() + Duration::days(7);
             sqlx::query!(
                 r#"
                 UPDATE items
@@ -403,19 +403,14 @@ impl DatabaseAccessor {
         Ok(())
     }
 
-    pub async fn update_item_data(&self, id: &str, data: &str) -> anyhow::Result<()> {
-        sqlx::query!(
-            r#"
-            UPDATE items
-            SET data = $1
-            WHERE id = $2
-            "#,
-            data,
-            id
-        )
-        .execute(&self.pool)
-        .await?;
-        Ok(())
+    pub async fn upload_item_file(&self, id: &str, data: &str) -> anyhow::Result<bool> {
+        let result =
+            sqlx::query("UPDATE items SET data = $1 WHERE id = $2 AND data = 'dummy_file.txt'")
+                .bind(data)
+                .bind(id)
+                .execute(&self.pool)
+                .await?;
+        Ok(result.rows_affected() > 0)
     }
 
     pub async fn create_file_item_metadata(
@@ -449,8 +444,8 @@ impl DatabaseAccessor {
         initiator: Option<&str>,
     ) -> anyhow::Result<AccessLog> {
         let id = Uuid::now_v7().to_string();
-        let now = Local::now().naive_local();
-        let log = sqlx::query_as!(
+        let now = crate::util::local_now();
+        let log = sqlx::query_as_unchecked!(
             AccessLog,
             r#"
             INSERT INTO access_logs (id, item_id, accessed_at, path, operation, success, ip_address, initiator)
@@ -469,14 +464,13 @@ impl DatabaseAccessor {
         .fetch_one(&self.pool)
         .await?;
         if success {
-            let path = path.trim_start_matches('/');
             sqlx::query!(
                 r#"
             UPDATE items
             SET visits = visits + 1
-            WHERE short_path = $1
+            WHERE id = $1
             "#,
-                path
+                item_id
             )
             .execute(&self.pool)
             .await?;
@@ -485,7 +479,7 @@ impl DatabaseAccessor {
     }
 
     pub async fn get_item_access_logs(&self, short_path: &str) -> anyhow::Result<Vec<AccessLog>> {
-        let logs = sqlx::query_as!(
+        let logs = sqlx::query_as_unchecked!(
             AccessLog,
             r#"
             SELECT al.*
@@ -519,7 +513,7 @@ impl DatabaseAccessor {
     pub async fn refresh_db(&self, fa: FileAccessor) -> anyhow::Result<()> {
         tracing::info!("Refreshing database...");
         let mut transaction = self.pool.begin().await?;
-        let now = Local::now().naive_local();
+        let now = crate::util::local_now();
         // 标记失效的项目
         sqlx::query!(
             r#"
@@ -636,5 +630,127 @@ impl FileAccessor {
             tokio::fs::remove_file(path).await?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::datetime;
+
+    #[tokio::test]
+    async fn timestamps_round_trip_as_local_naive_text() {
+        let db = DatabaseAccessor::new("sqlite::memory:").await.unwrap();
+        let before = crate::util::local_now();
+        let expires_at = before + Duration::hours(1);
+        let user = db
+            .create_user("user", "User", "user@example.com", "password", 0, None)
+            .await
+            .unwrap();
+        let item = db
+            .create_item(
+                "timestamp-test",
+                ItemType::Link,
+                "https://example.com",
+                Some(expires_at),
+                None,
+                None,
+                None,
+                Some(&user.id),
+            )
+            .await
+            .unwrap();
+        let after = crate::util::local_now();
+
+        assert!(user.created_at >= before && user.created_at <= after);
+        assert!(item.created_at >= before && item.created_at <= after);
+        assert_eq!(item.expires_at, Some(expires_at));
+
+        let raw_created_at: String =
+            sqlx::query_scalar("SELECT created_at FROM users WHERE id = $1")
+                .bind(&user.id)
+                .fetch_one(&db.pool)
+                .await
+                .unwrap();
+        assert!(!raw_created_at.contains('T'));
+        assert!(!raw_created_at.contains('Z'));
+        assert!(!raw_created_at.contains('+'));
+
+        let stored = db.get_item("timestamp-test").await.unwrap().unwrap();
+        assert_eq!(stored.created_at, item.created_at);
+        assert_eq!(stored.expires_at, Some(expires_at));
+
+        let log = db
+            .log_access(
+                &item.id,
+                "/timestamp-test",
+                OperationType::Get,
+                true,
+                "127.0.0.1",
+                None,
+            )
+            .await
+            .unwrap();
+        let after_log = crate::util::local_now();
+        assert!(log.accessed_at >= before && log.accessed_at <= after_log);
+        let logs = db.get_item_access_logs("timestamp-test").await.unwrap();
+        assert_eq!(logs.len(), 1);
+        assert_eq!(logs[0].accessed_at, log.accessed_at);
+    }
+
+    #[tokio::test]
+    async fn encoded_access_paths_increment_the_matching_item() {
+        let db = DatabaseAccessor::new("sqlite::memory:").await.unwrap();
+        let item = db
+            .create_item(
+                "文件 a/b",
+                ItemType::Link,
+                "https://example.com",
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        let encoded_path = "/%E6%96%87%E4%BB%B6%20a%2Fb";
+
+        db.log_access(
+            &item.id,
+            encoded_path,
+            OperationType::Get,
+            true,
+            "127.0.0.1",
+            None,
+        )
+        .await
+        .unwrap();
+
+        let updated = db.get_item("文件 a/b").await.unwrap().unwrap();
+        assert_eq!(updated.visits, 1);
+        let logs = db.get_item_access_logs("文件 a/b").await.unwrap();
+        assert_eq!(logs.len(), 1);
+        assert_eq!(logs[0].path, encoded_path);
+    }
+
+    #[tokio::test]
+    async fn decodes_existing_chrono_local_timestamps() {
+        let db = DatabaseAccessor::new("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            r#"
+            INSERT INTO items (id, short_path, item_type, data, created_at, available)
+            VALUES ($1, $2, 'link', 'https://example.com', $3, TRUE)
+            "#,
+        )
+        .bind("legacy-item")
+        .bind("legacy")
+        .bind("2024-01-02 03:04:05.123456789")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+
+        let item = db.get_item("legacy").await.unwrap().unwrap();
+        assert_eq!(item.created_at, datetime!(2024-01-02 03:04:05.123456789));
     }
 }

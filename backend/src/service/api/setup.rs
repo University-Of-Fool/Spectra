@@ -112,11 +112,9 @@ pub async fn update_config(
                         let _ = da.refresh_db(fa).await;
                     })
                 })
-            {
-                if let Ok(job_id) = scheduler.add(job).await {
+                && let Ok(job_id) = scheduler.add(job).await {
                     state.cron_job_id.store(std::sync::Arc::new(Some(job_id)));
                 }
-            }
             new_config.refresh_time = payload.refresh_time.clone();
             let _ = da
                 .set_sys_config("refresh_time", &payload.refresh_time)
@@ -214,12 +212,11 @@ pub async fn upload_setup_avatar(
             4,
             Some("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"),
         );
-        if state
+        if !state
             .database_accessor
             .item_exists(&p)
             .await
             .unwrap_or(true)
-            == false
         {
             break p;
         }

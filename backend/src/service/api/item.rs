@@ -138,10 +138,8 @@ pub async fn create_item(
     let expires_at = if let Some(x) = body.expires_at {
         // 这里不用 .map 是因为在闭包里用不了 ? 操作符
         Some(
-            x.parse::<chrono::DateTime<chrono::Utc>>()
-                .map_err(|e| ApiError::new(400, e.to_string()))?
-                .with_timezone(&chrono::Local)
-                .naive_local(),
+            crate::util::parse_rfc3339_to_local(&x)
+                .map_err(|e| ApiError::new(400, e.to_string()))?,
         )
     } else {
         None
@@ -232,7 +230,7 @@ pub async fn create_item(
         }
     };
     let id = if turnstile {
-        format!("guest-{}", Uuid::now_v7().as_hyphenated().to_string())
+        format!("guest-{}", Uuid::now_v7().as_hyphenated())
     } else {
         user_id_clone.unwrap()
     };
@@ -299,7 +297,7 @@ pub async fn upload_file(
     // 先消费 multipart，避免返回错误时客户端未传输完毕，导致出现 connection reset
     let mut field = None;
     while let Some(inner_field) = multipart.next_field().await? {
-        if inner_field.name().unwrap_or("").to_string() != "file" {
+        if inner_field.name().unwrap_or("") != "file" {
             continue;
         }
         field = Some(inner_field.bytes().await?);
@@ -357,10 +355,13 @@ pub async fn upload_file(
         info.2
     };
 
-    let item_type_clone = item.item_type.clone();
+    let item_type_clone = item.item_type;
     if item_type_clone != ItemType::File {
         debug!("Item at path {} is not a File, upload failed", path);
         fail!(409, "Item is not a File");
+    }
+    if item.data != "dummy_file.txt" {
+        fail!(409, "File has already been uploaded");
     }
 
     if field.is_none() {
@@ -377,10 +378,14 @@ pub async fn upload_file(
     let filename_clone = filename.clone();
     info!("File uploaded successfully to item at path: {}", path);
     fa_clone.write_file(filename_clone, &data).await?;
-    state
+    if !state
         .database_accessor
-        .update_item_data(&item.id, &filename)
-        .await?;
+        .upload_item_file(&item.id, &filename)
+        .await?
+    {
+        fa_clone.remove_file(&filename).await?;
+        fail!(409, "File has already been uploaded");
+    }
     state
         .database_accessor
         .create_file_item_metadata(&item.id, img, data.len() as u64)
@@ -482,7 +487,7 @@ pub async fn get_user_items(
         .get_user_items(params.get("user").unwrap_or(&user.id), offset, limit)
         .await?
         .into_iter()
-        .map(|x| ItemSimplified::from(x))
+        .map(ItemSimplified::from)
         .collect::<Vec<_>>();
     let total = state
         .database_accessor
@@ -523,7 +528,7 @@ pub async fn get_user_img_items(
         .get_user_img_items(params.get("user").unwrap_or(&user.id), offset, limit)
         .await?
         .into_iter()
-        .map(|x| ItemSimplified::from(x))
+        .map(ItemSimplified::from)
         .collect::<Vec<_>>();
     let total = state
         .database_accessor
@@ -560,7 +565,7 @@ pub async fn get_all_items(
         .get_all_items(offset, limit)
         .await?
         .into_iter()
-        .map(|x| ItemSimplified::from(x))
+        .map(ItemSimplified::from)
         .collect::<Vec<_>>();
     let total = state.database_accessor.count_all_items().await?;
     success!(ApiList { total, items })

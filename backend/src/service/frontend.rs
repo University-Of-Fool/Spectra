@@ -20,7 +20,7 @@ pub fn make_frontend_router() -> Router<AppState> {
     use axum::body::Body;
     use axum::extract::Request;
     use axum::http::HeaderMap;
-    use axum::response::Response;
+    use axum::response::{IntoResponse, Response};
     use axum::routing::get;
     use rust_embed::RustEmbed;
 
@@ -57,10 +57,12 @@ pub fn make_frontend_router() -> Router<AppState> {
         }
 
         let asset_exists = StaticAssets::get(asset_path.as_str()).is_some();
+
+        let mut headers = HeaderMap::new();
+
         let content = StaticAssets::get(asset_path.as_str())
             .unwrap_or(StaticAssets::get("not_found/index.html").unwrap());
-        let mime = from_path(asset_path).first_or_octet_stream();
-        let mut headers = HeaderMap::new();
+        let mime = from_path(&asset_path).first_or_octet_stream();
         headers.insert(
             header::CONTENT_TYPE,
             HeaderValue::from_str(if asset_exists {
@@ -70,34 +72,61 @@ pub fn make_frontend_router() -> Router<AppState> {
             })
             .unwrap(),
         );
-        headers.insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("public, max-age=3600"),
-        );
+
+        if crate::shadow::VITE_MANIFEST_EXISTS
+            && crate::shadow::VITE_MANIFEST_FILES.contains(&asset_path.as_str())
+        {
+            headers.insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=31536000, immutable"),
+            );
+            if let Some(values) = req.headers().get(header::IF_NONE_MATCH)
+                && let Ok(values) = values.to_str()
+                && values.split(',').any(|value| value.trim() == "*")
+            {
+                return (StatusCode::NOT_MODIFIED, headers).into_response();
+            }
+        } else if asset_exists {
+            let etag = format!("W/\"{}\"", hex::encode(content.metadata.sha256_hash()));
+
+            headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+            headers.insert(header::ETAG, HeaderValue::from_str(&etag).unwrap());
+
+            if let Some(etag_req) = req.headers().get(header::IF_NONE_MATCH)
+                && let Ok(values) = etag_req.to_str()
+                && values.split(',').any(|value| {
+                    let value = value.trim();
+                    value == "*"
+                        || value.strip_prefix("W/").unwrap_or(value)
+                            == etag.strip_prefix("W/").unwrap_or(&etag)
+                })
+            {
+                return (StatusCode::NOT_MODIFIED, headers).into_response();
+            }
+        }
 
         // Range 支持
-        if let Some(range_header) = req.headers().get(header::RANGE) {
-            if let Ok(range_str) = range_header.to_str() {
-                if let Some((start, end)) = parse_range(range_str, content.data.len()) {
-                    let slice = &content.data[start..end];
-                    headers.insert(
-                        header::CONTENT_RANGE,
-                        HeaderValue::from_str(&format!(
-                            "bytes {}-{}/{}",
-                            start,
-                            end - 1,
-                            content.data.len()
-                        ))
-                        .unwrap(),
-                    );
-                    let mut builder = Response::builder().status(StatusCode::PARTIAL_CONTENT);
-                    {
-                        let builder_headers = builder.headers_mut().unwrap();
-                        builder_headers.extend(headers);
-                    }
-                    return builder.body(Body::from(slice.to_vec())).unwrap();
-                }
+        if let Some(range_header) = req.headers().get(header::RANGE)
+            && let Ok(range_str) = range_header.to_str()
+            && let Some((start, end)) = parse_range(range_str, content.data.len())
+        {
+            let slice = &content.data[start..end];
+            headers.insert(
+                header::CONTENT_RANGE,
+                HeaderValue::from_str(&format!(
+                    "bytes {}-{}/{}",
+                    start,
+                    end - 1,
+                    content.data.len()
+                ))
+                .unwrap(),
+            );
+            let mut builder = Response::builder().status(StatusCode::PARTIAL_CONTENT);
+            {
+                let builder_headers = builder.headers_mut().unwrap();
+                builder_headers.extend(headers);
             }
+            return builder.body(Body::from(slice.to_vec())).unwrap();
         }
 
         let body = Body::from(content.data);

@@ -42,6 +42,7 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { shareUrl } from "../../url.ts"
 import { wfetch } from "../../dashboard/fetch"
 
 const ROOT_USER_ID = "00000000-0000-0000-0000-000000000000"
@@ -1166,11 +1167,6 @@ function isAllowedAvatarFile(file: File) {
     return ALLOWED_AVATAR_EXTENSIONS.has(extension)
 }
 
-function buildSharedUrl(path: string) {
-    const normalized = path.replace(/^\/+/, "")
-    return `${window.location.origin}/${normalized}`
-}
-
 function createRandomPassword(length = 16) {
     const charset =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*().-"
@@ -1215,7 +1211,7 @@ async function uploadAvatarFileForUser(file: File) {
 
     return {
         shortPath: created.short_path,
-        url: buildSharedUrl(created.short_path),
+        url: shareUrl(created.short_path),
     }
 }
 

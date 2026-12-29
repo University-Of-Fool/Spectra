@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransitionHeight } from "../../components/HeightTransition"
+import { shareUrl } from "../../url.ts"
 import { wfetch } from "../fetch"
 import { AccountCtx } from "../main"
 
@@ -68,7 +69,7 @@ export function AreaShared() {
                         ...prev,
                         ...data.payload.items.map((item) => ({
                             ...item,
-                            short_path: `${window.location.origin}/${item.short_path}`,
+                            short_path: shareUrl(item.short_path),
                             item_type: t(
                                 (() => {
                                     switch (item.item_type) {
@@ -96,12 +97,10 @@ export function AreaShared() {
     function getOnClickDelete(id: string, path: string) {
         return async () => {
             try {
-                const resp = await fetch(
-                    `/api/item/${path.replace(`${window.location.origin}/`, "")}`,
-                    {
-                        method: "DELETE",
-                    },
-                )
+                const encodedPath = new URL(path).pathname.replace(/^\//, "")
+                const resp = await fetch(`/api/item/${encodedPath}`, {
+                    method: "DELETE",
+                })
                 const data = await resp.json()
                 if (data.success) {
                     toast.success(t("shared.delete_success"))

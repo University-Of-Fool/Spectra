@@ -19,6 +19,7 @@ export default {
                 setup: resolve(__dirname, "web/setup/index.html"),
             },
         },
+        manifest: true,
     },
     plugins: [preact(), tailwindcss()],
     server: {

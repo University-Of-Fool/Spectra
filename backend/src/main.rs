@@ -113,7 +113,7 @@ async fn main() {
     if let Some(("init", subcommand)) = matches.subcommand() {
         let config = subcommand.get_one::<PathBuf>("PATH").unwrap();
         fs::write(
-            &config,
+            config,
             DEFAULT_CONFIG_FILE.replace("{SPECTRA_CURRENT_VERSION}", shadow::PKG_VERSION),
         )
         .unwrap_or_else(|e| {
@@ -126,7 +126,7 @@ async fn main() {
     if let Some(("systemd", subcommand)) = matches.subcommand() {
         let output = subcommand.get_one::<PathBuf>("output").unwrap();
         fs::write(
-            &output,
+            output,
             DEFAULT_SYSTEMD_UNIT_FILE
                 .replace(
                     "{SPECTRA_BIN_PATH}",
@@ -243,7 +243,7 @@ async fn main() {
         // 检查数据库文件是否可以访问，不存在则创建
         if !database_path.exists() {
             info!("Database file does not exist, creating...");
-            fs::write(&database_path, &[]).unwrap_or_else(|e| {
+            fs::write(&database_path, []).unwrap_or_else(|e| {
                 error!("Error happened during writing to database file: {:?}", e);
                 std::process::exit(1);
             });
@@ -416,11 +416,10 @@ async fn main() {
                     error!("Failed to refresh database: {}", e);
                 }
             })
-        }) {
-            if let Ok(job_id) = scheduler.add(job).await {
+        })
+            && let Ok(job_id) = scheduler.add(job).await {
                 state.cron_job_id.store(Arc::new(Some(job_id)));
             }
-        }
 
         if let Err(e) = scheduler.start().await {
             error!("Failed to start scheduler: {}", e);

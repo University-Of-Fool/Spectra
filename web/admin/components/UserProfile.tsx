@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import "../../components/i18n"
+import { sharePath } from "../../url.ts"
 import { wfetch } from "../../dashboard/fetch"
 import "../../public/style.css"
 import { AdminUserContext, type ApiUser } from "../context/AdminUserContext"
@@ -68,7 +69,7 @@ async function uploadAvatarFileForUser(file: File) {
 
     return {
         shortPath: created.short_path,
-        url: `/${created.short_path}`,
+        url: sharePath(created.short_path),
     }
 }
 

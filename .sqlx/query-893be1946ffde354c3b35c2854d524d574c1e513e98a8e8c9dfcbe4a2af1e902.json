@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE items\n            SET visits = visits + 1\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "893be1946ffde354c3b35c2854d524d574c1e513e98a8e8c9dfcbe4a2af1e902"
+}

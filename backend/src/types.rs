@@ -1,12 +1,11 @@
 use axum::extract::FromRef;
 use axum_extra::extract::cookie::Key;
-use chrono::Local;
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
-use sqlx::types::chrono::NaiveDateTime;
 use std::sync::Arc;
 use strum::IntoEnumIterator;
 use strum_macros::{Display, EnumIter};
+use time::{Duration, OffsetDateTime, PlainDateTime};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TurnstileConfig {
@@ -65,13 +64,13 @@ pub struct PasswordInformation {
 #[derive(Debug, Clone)]
 pub struct Token {
     pub user_id: String,
-    pub expires_at: NaiveDateTime,
+    pub expires_at: OffsetDateTime,
     pub temporary: bool, // 临时令牌：用于游客通过 Turnstile 正确验证后上传文件的操作
 }
 
 impl Token {
     pub fn new(user_id: String, temporary: bool) -> Self {
-        let expires_at = Local::now().naive_local() + chrono::Duration::minutes(10);
+        let expires_at = OffsetDateTime::now_utc() + Duration::minutes(10);
         Self {
             user_id,
             expires_at,
@@ -80,7 +79,7 @@ impl Token {
     }
 
     pub fn is_expired(&self) -> bool {
-        self.expires_at < Local::now().naive_local()
+        self.expires_at < OffsetDateTime::now_utc()
     }
 }
 
@@ -137,7 +136,7 @@ pub struct User {
     pub email: String,
     pub password: String,
     pub avatar: Option<String>,
-    pub created_at: NaiveDateTime,
+    pub created_at: PlainDateTime,
     pub descriptor: i64,
 }
 
@@ -186,15 +185,15 @@ pub struct Item {
     pub short_path: String,
     pub item_type: ItemType,
     pub data: String,
-    pub expires_at: Option<NaiveDateTime>,
+    pub expires_at: Option<PlainDateTime>,
     pub max_visits: Option<i64>,
     pub visits: i64,
     pub password_hash: Option<String>,
-    pub created_at: NaiveDateTime,
+    pub created_at: PlainDateTime,
     pub extra_data: Option<String>,
     pub creator: Option<String>,
     pub available: bool,
-    pub should_drop_at: Option<NaiveDateTime>,
+    pub should_drop_at: Option<PlainDateTime>,
     //pub img: bool,
 }
 
@@ -203,7 +202,7 @@ pub struct Item {
 pub struct AccessLog {
     pub id: String,
     pub item_id: String,
-    pub accessed_at: NaiveDateTime,
+    pub accessed_at: PlainDateTime,
     pub path: String,
     pub operation: OperationType,
     pub success: bool,
@@ -219,6 +218,7 @@ pub struct VersionHistory {
 }
 
 #[derive(Debug, sqlx::FromRow, Serialize, Deserialize)]
+#[allow(unused)] // prepare for the Future!
 pub struct FileMetadata {
     pub id: i64,
     pub item_id: String,

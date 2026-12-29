@@ -55,8 +55,8 @@ pub async fn login(
 pub async fn logout(State(state): State<AppState>, jar: PrivateCookieJar) -> ApiResult {
     // 在服务器端的 hashmap 中移除 token（如果有）
     let token = jar.get("token").map(|c| c.value().to_string());
-    if token.is_some() {
-        state.user_tokens.remove(&token.unwrap());
+    if let Some(token) = token {
+        state.user_tokens.remove(&token);
     }
 
     // 移除用户的 token cookie

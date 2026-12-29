@@ -10,13 +10,13 @@ axum = { version = "0.8", features = ["query", "multipart", "macros"] }
 axum-extra = { version = "0.10", features = ["cookie", "cookie-private"] }
 tokio = { version = "1.0", features = ["full"] }
 tower-http = { version = "0.6", features = [
-    "cors",
-    "fs",
-    "trace",
-    "compression-zstd",
-    "compression-br",
-    "compression-gzip",
-    "compression-deflate",
+  "cors",
+  "fs",
+  "trace",
+  "compression-zstd",
+  "compression-br",
+  "compression-gzip",
+  "compression-deflate",
 ] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -25,15 +25,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.5.40", features = ["cargo", "wrap_help"] }
 shadow-rs = "1.2.0"
 toml = "0.9"
-sqlx = { version = "0.8", features = [
-    "sqlite",
-    "runtime-tokio",
-    "macros",
-    "chrono",
-] }
+sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio", "macros", "time"] }
 uuid = { version = "1", features = ["v7", "serde"] }
 anyhow = "1.0.98"
-chrono = { version = "0.4.41", features = ["serde"] }
+time = { version = "0.3.55", features = ["serde-human-readable", "macros", "local-offset"] }
 http-body-util = "0.1.3"
 tokio-util = "0.7.15"
 futures-util = "0.3.31"
@@ -49,12 +44,15 @@ tokio-cron-scheduler = "0.14.0"
 cookie = "0.18.1"
 infer = "0.19.0"
 reqwest = { version = "0.12.22", default-features = false, features = [
-    "json",
-    "rustls-tls-webpki-roots",
+  "json",
+  "rustls-tls-webpki-roots",
 ] }
 croner = "3.0.0"
 arc-swap = "1.8.2"
-
+hex = "0.4.3"
+httpdate = "1.0.4"
+http = "1.0"
+percent-encoding = "2.0"
 
 [build-dependencies]
 serde = { version = "1.0", features = ["derive"] }
@@ -62,3 +60,5 @@ serde_json = "1.0"
 shadow-rs = "1.2.0"
 tokei = "12.1.2"
 
+[profile.release]
+strip = true

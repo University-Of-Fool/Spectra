@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils.ts"
+import { shareUrl } from "../../url.ts"
 import { wfetch } from "../fetch.ts"
 import { AccountCtx } from "../main.tsx"
 import { FinishedCard } from "./FinishedCard.tsx"
@@ -143,7 +144,7 @@ export function AreaFileShare() {
                 : selectedFiles[0].name,
         }
 
-        let path = `/api/item/${references.random[0] || !context.value.isLoggedIn ? "__RANDOM__" : references.path.current}`
+        let path = `/api/item/${encodeURIComponent(references.random[0] || !context.value.isLoggedIn ? "__RANDOM__" : references.path.current)}`
         if (context.value.turnstile_enabled && !context.value.isLoggedIn) {
             path += `?turnstile-token=${turnstileToken}`
         }
@@ -222,7 +223,7 @@ export function AreaFileShare() {
             console.error(e)
             return
         }
-        const url = `${window.location.origin}/${data.payload.short_path}`
+        const url = shareUrl(data.payload.short_path)
         context.sharedListUpdTrigger(context.sharedListUpd + 1)
         setFinalUrl(url)
     }

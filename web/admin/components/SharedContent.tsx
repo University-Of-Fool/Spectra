@@ -43,6 +43,7 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { shareUrl } from "../../url.ts"
 import { wfetch } from "../../dashboard/fetch"
 import { AdminUserContext, type ApiUser } from "../context/AdminUserContext"
 
@@ -157,7 +158,7 @@ export function SharedContent() {
         if (path.startsWith("http://") || path.startsWith("https://")) {
             return path
         }
-        return `${window.location.origin}/${path}`
+        return shareUrl(path)
     }
 
     async function deleteItem(path: string) {

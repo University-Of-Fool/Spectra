@@ -6,7 +6,15 @@ use tokei::LanguageType;
 
 fn main() {
     println!("cargo:rerun-if-changed=../migrations");
-    ShadowBuilder::builder().hook(hook_tokei).build().unwrap();
+    println!("cargo:rerun-if-changed=../web/dist/.vite/manifest.json");
+    ShadowBuilder::builder().hook(sd_hooks).build().unwrap();
+}
+
+fn sd_hooks(file: &File) -> SdResult<()> {
+    hook_tokei(file)?;
+    #[cfg(not(debug_assertions))]
+    hook_vite_manifest(file)?;
+    Ok(())
 }
 
 fn hook_tokei(mut file: &File) -> SdResult<()> {
@@ -54,5 +62,48 @@ fn hook_tokei(mut file: &File) -> SdResult<()> {
     };
 
     writeln!(file, "pub const CODES: &str = r#\"{}\"#;", codes)?;
+    Ok(())
+}
+
+#[cfg(not(debug_assertions))]
+fn hook_vite_manifest(mut file: &File) -> SdResult<()> {
+    use serde::Deserialize;
+    use shadow_rs::ShadowError;
+    use std::collections::HashMap;
+    use std::fs::read_to_string;
+    #[derive(Deserialize)]
+    struct ViteManifest {
+        file: String,
+    }
+
+    let Ok(vite_manifest) = read_to_string("../web/dist/.vite/manifest.json") else {
+        println!(concat!(
+            "cargo::warning=`.vite/manifest.json` cannot be opened (it possibly does ",
+            "not exist), built binary will produce unusable cache headers!"
+        ));
+        writeln!(file, "pub const VITE_MANIFEST_EXISTS: bool = false;")?;
+        writeln!(file, "pub const VITE_MANIFEST_FILES: [&str ; 0] = [];")?;
+        return Ok(());
+    };
+
+    let Ok(vite_manifest) = serde_json::from_str::<HashMap<String, ViteManifest>>(&vite_manifest)
+    else {
+        return Err(ShadowError::from(
+            "JSON parse failed for .vite/manifest.json",
+        ));
+    };
+    let files_len = vite_manifest.len();
+    let files = vite_manifest
+        .into_iter()
+        .map(|i| format!("r#\"{}\"#", i.1.file))
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    writeln!(file, "pub const VITE_MANIFEST_EXISTS: bool = true;")?;
+    writeln!(
+        file,
+        "pub const VITE_MANIFEST_FILES: [&str; {}] = [{}];",
+        files_len, files
+    )?;
     Ok(())
 }

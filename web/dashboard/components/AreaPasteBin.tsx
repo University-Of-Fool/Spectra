@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { LANGS } from "../../components/languages.ts"
+import { shareUrl } from "../../url.ts"
 import { wfetch } from "../fetch.ts"
 import { AccountCtx } from "../main.tsx"
 import { FinishedCard } from "./FinishedCard.tsx"
@@ -65,7 +66,7 @@ export function AreaPasteBin() {
                 language: highlight,
             }),
         }
-        const uploadPath = `/api/item/${random ? "__RANDOM__" : path}`
+        const uploadPath = `/api/item/${encodeURIComponent(random ? "__RANDOM__" : path)}`
         let query = ""
         if (context.value.turnstile_enabled && !context.value.isLoggedIn) {
             query = `?turnstile-token=${turnstileToken}`
@@ -82,7 +83,7 @@ export function AreaPasteBin() {
         if (resp.status === 200 && data.success) {
             setFailedMessage("")
             context.sharedListUpdTrigger(context.sharedListUpd + 1)
-            const url = `${window.location.origin}/${data.payload.short_path}`
+            const url = shareUrl(data.payload.short_path)
             setFinalUrl(url)
             return
         }
