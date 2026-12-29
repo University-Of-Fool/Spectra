@@ -20,13 +20,16 @@
 
 ## Try it Online
 
-Before deploying your own instance, you can try Spectra on the demo site hosted by RLt. The demo site uses Cloudflare Turnstile to prevent abuse. You can disable it when deploying your own instance.
+Before deploying your own instance, you can try Spectra on the demo site hosted by RLt. The demo
+site uses Cloudflare Turnstile to prevent abuse. You can disable it when deploying your own
+instance.
 
 [s.akyuu.cn](https://s.akyuu.cn)
 
 ## Multi-language Support
 
-You can switch languages by clicking the globe icon in the top-right corner. Spectra currently supports the following languages:
+You can switch languages by clicking the globe icon in the top-right corner. Spectra currently
+supports the following languages:
 
 - 简体中文
 - English
@@ -35,8 +38,8 @@ Contributions of additional translations are welcome.
 
 ## Linux Deployment
 
-On Linux distros, you can use the systemd unit file to manage the service. Spectra provides a command for generating the
-unit file.
+On Linux distros, you can use the systemd unit file to manage the service. Spectra provides a
+command for generating the unit file.
 
 ```bash
 sudo ./Spectra systemd
@@ -50,8 +53,8 @@ sudo systemctl enable --now spectra
 ```
 
 > [!IMPORTANT]
-> For security reasons, it is highly recommended to run the server as a non-root user like `spectra`.
-> This is not required and can be ignored, but there will be risks.
+> For security reasons, it is highly recommended to run the server as a non-root user like
+> `spectra`. This is not required and can be ignored, but there will be risks.
 
 You can add `spectra` user like this:
 
@@ -70,12 +73,16 @@ And then uncomment the `User` line in the unit file created above:
 
 ## Container Deployment
 
-The [public Quay image](https://quay.io/repository/lingrottin/spectra) uses
-Alpine Linux and is published as `quay.io/lingrottin/spectra:latest`. It
-contains the prebuilt static musl binary and a configuration that listens on
-`0.0.0.0:3000`.
+Spectra is also available as Docker image. The official-built Docker images can be obtained from:
 
-Run it with Podman and a named volume so the SQLite database and uploaded
+- `quay.io/uniof/spectra:latest`
+- `ghcr.io/university-of-fool/spectra:latest`
+- `quay.io/lingrottin/spectra:latest` (only development builds)
+
+Those images are based on Alpine Linux so they are pretty small. By default Spectra listens on TCP
+3000 port of the container.
+
+You can run it with Podman. A named volume is required to make the SQLite database and uploaded
 files persist:
 
 ```bash
@@ -83,18 +90,11 @@ podman run --detach \
   --name spectra \
   --publish 3000:3000 \
   --volume spectra-data:/var/lib/spectra/data \
-  quay.io/lingrottin/spectra:latest
+  quay.io/uniof/spectra:latest
 ```
 
-Open <http://127.0.0.1:3000>. Persistent application data is stored in
-`/var/lib/spectra/data`.
-
-To build the image locally, first build the frontend and the static musl
-binary at `target/x86_64-unknown-linux-musl/release/Spectra`, then run:
-
-```bash
-podman build --tag spectra:latest .
-```
+After that Spectra is then available on <http://127.0.0.1:3000>. In this example, persistent
+application data is stored in `/var/lib/spectra/data` on the container host.
 
 To use a host directory instead of a named volume on SELinux-enabled systems:
 
@@ -104,7 +104,7 @@ podman run --detach \
   --name spectra \
   --publish 3000:3000 \
   --volume ./spectra-data:/var/lib/spectra/data:Z,U \
-  quay.io/lingrottin/spectra:latest
+  quay.io/uniof/spectra:latest
 ```
 
 ## Reverse Proxy

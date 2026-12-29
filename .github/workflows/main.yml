@@ -44,17 +44,11 @@ jobs:
         with:
           version: "2.4.7"
 
-      - name: Run rustfmt
-        run: cargo fmt --all
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
 
-      - name: Run Biome format
-        run: biome check --fix
-
-      - name: Commit & Push changes
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: "chore: auto format by rustfmt & biome"
-          push_options: "--force-with-lease"
+      - name: Check Biome formatting and lint
+        run: biome ci
 
   lint:
     runs-on: ubuntu-latest
@@ -106,10 +100,5 @@ jobs:
         run: |
           cargo check --all --all-targets
 
-      # biome check will throw error if there are any formatting issues
-      # Fix acceptable issues first
-      - name: Run Biome format
-        run: biome check --fix
-
-      - name: Run Biome lint
+      - name: Run Biome checks
         run: biome ci
