@@ -112,9 +112,10 @@ pub async fn update_config(
                         let _ = da.refresh_db(fa).await;
                     })
                 })
-                && let Ok(job_id) = scheduler.add(job).await {
-                    state.cron_job_id.store(std::sync::Arc::new(Some(job_id)));
-                }
+                && let Ok(job_id) = scheduler.add(job).await
+            {
+                state.cron_job_id.store(std::sync::Arc::new(Some(job_id)));
+            }
             new_config.refresh_time = payload.refresh_time.clone();
             let _ = da
                 .set_sys_config("refresh_time", &payload.refresh_time)

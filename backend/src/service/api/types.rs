@@ -75,10 +75,7 @@ pub struct ApiCode {
 
 impl ApiCode {
     pub async fn read_from(item: Item, fa: FileAccessor) -> Self {
-        let content = fa
-            .get_string(item.data)
-            .await
-            .unwrap_or("null".to_string());
+        let content = fa.get_string(item.data).await.unwrap_or("null".to_string());
         Self {
             id: item.id,
             path: item.short_path,

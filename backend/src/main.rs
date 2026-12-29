@@ -416,10 +416,10 @@ async fn main() {
                     error!("Failed to refresh database: {}", e);
                 }
             })
-        })
-            && let Ok(job_id) = scheduler.add(job).await {
-                state.cron_job_id.store(Arc::new(Some(job_id)));
-            }
+        }) && let Ok(job_id) = scheduler.add(job).await
+        {
+            state.cron_job_id.store(Arc::new(Some(job_id)));
+        }
 
         if let Err(e) = scheduler.start().await {
             error!("Failed to start scheduler: {}", e);
